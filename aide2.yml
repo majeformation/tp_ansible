@@ -1,0 +1,91 @@
+#Exit code	Meaning
+#0	No differences detected
+#1	New files
+#2	Removed files
+#3	New and removed files
+#4	Changed files
+#5–7	Combinations of the above
+
+- name: Check filesystem integrity with AIDE
+  hosts: all
+  become: true
+  gather_facts: false
+
+  vars:
+    aide_dir: /var/lib/aide
+    aide_file: aide.db.gz
+    aide_conf: /tmp/aide.conf
+
+  tasks:
+    - name: Get stats of {{ aide_dir }}/{{ aide_file }}
+      ansible.builtin.stat:
+        path: "{{ aide_dir }}/{{ aide_file }}"
+      register: aide_file
+
+    - name: Copy the AIDE configuration
+      ansible.builtin.copy:
+        src: aide.conf
+        dest: /tmp
+
+    - when: aide_file.stat.exists == False
+      block:
+        - name: Run "aide --init" if necessary
+          ansible.builtin.command:
+            argv:
+              - aide
+              - --init
+              - -c
+              - "{{ aide_conf }}"
+
+        - name: Rename file (no module)
+          ansible.builtin.command:
+            argv:
+              - mv
+              - "{{ aide_dir }}/aide.db.new.gz"
+              - "{{ aide_dir }}/aide.db.gz"
+
+    - name: Run AIDE integrity check
+      ansible.builtin.command:
+        argv:
+          - aide
+          - --check
+          - -c
+          - "{{ aide_conf }}"
+      register: aide_result
+      changed_when: false
+      failed_when: aide_result.rc not in [0, 1, 2, 3, 4, 5, 6, 7]
+
+    - name: Display AIDE report
+      ansible.builtin.debug:
+        msg: |
+          Host: {{ inventory_hostname }}
+          Exit code: {{ aide_result.rc }}
+          Report:
+          {{ aide_result.stdout }}
+          {{ aide_result.stderr }}
+
+    - name: Report detected filesystem changes
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: AIDE detected filesystem changes on
+          {{ inventory_hostname }}.
+      when: aide_result.rc in [1, 2, 3, 4, 5, 6, 7]
+
+    - name: Display integrity status
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}:
+          {% if aide_result.rc == 0 %}
+          No filesystem changes detected.
+          {% else %}
+          Filesystem changes detected (exit code {{ aide_result.rc }}).
+          {% endif %}
+
+    - name: Display detailed AIDE report
+      ansible.builtin.debug:
+        msg: |
+          AIDE report for {{ inventory_hostname }}
+          ----------------------------------------
+          {{ aide_result.stdout | default('') }}
+          {{ aide_result.stderr | default('') }}
+      when: aide_result.rc != 0
