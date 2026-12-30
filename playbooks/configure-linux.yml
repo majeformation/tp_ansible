@@ -3,10 +3,10 @@
   hosts: all
   tasks:
   - name: Set the right Timezone
-    community.general.timezone:
+    timezone:
       name: Europe/Paris
     become: true
   - name: Ensure the hostname is the same of the inventory
-    ansible.builtin.hostname:
+    hostname:
       name: "{{ inventory_hostname }}"
     become: true
