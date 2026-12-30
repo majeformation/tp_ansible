@@ -6,8 +6,8 @@
       ansible.builtin.hostname:
         name: "{{ inventory_hostname }}"
       become: true
-    - name: Set the right Timezone
-      community.general.timezone:
-        name: Europe/Paris
-      become: true
+    #- name: Set the right Timezone
+    #  community.general.timezone:
+    #    name: Europe/Paris
+    #  become: true
 
