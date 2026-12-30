@@ -7,7 +7,7 @@
         name: "{{ inventory_hostname }}"
       become: true
     - name: Set the right Timezone
-      timezone:
+      community.general.timezone:
         name: Europe/Paris
       become: true
 
