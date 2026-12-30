@@ -1,1 +1,12 @@
 ---
+- name: Basic Linux Server Configuration
+  hosts: all
+  tasks:
+  - name: Set the right Timezone
+    ansible.builtin.timezone:
+      name: Europe/Paris
+    become: true
+  - name: Ensure the hostname is the same of the inventory
+    ansible.builtin.hostname:
+      name: "{{ inventory_hostname }}"
+    become: true
